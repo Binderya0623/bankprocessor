@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Bank Excel Uploader</title>
+    <style>
+        :root{font-family:Inter,system-ui,Segoe UI,Roboto,Arial; --bg:#f7fafc; --card:#ffffff; --accent:#2563eb}
+        body{margin:0;background:var(--bg);display:flex;min-height:100vh;align-items:center;justify-content:center}
+        .card{width:760px;max-width:96%;background:var(--card);box-shadow:0 8px 24px rgba(15,23,42,0.06);border-radius:12px;padding:20px}
+        h1{margin:0 0 8px;font-size:18px}
+        p.lead{margin:0 0 16px;color:#374151}
+        .row{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+        label{min-width:110px;color:#374151;font-size:14px}
+        input[type=file]{flex:1}
+        input[type=text], select, textarea{flex:1;padding:8px;border:1px solid #e5e7eb;border-radius:6px}
+        textarea{height:120px;font-family:monospace;resize:vertical}
+        button{background:var(--accent);color:white;padding:10px 14px;border-radius:8px;border:0;cursor:pointer}
+        .muted{color:#6b7280;font-size:13px}
+        pre{background:#0f172a;color:#f8fafc;padding:12px;border-radius:8px;overflow:auto}
+        .flex-right{display:flex;justify-content:flex-end}
+    </style>
+</head>
+<body>
+<main class="card" role="main">
+    <h1>Bank Excel Uploader</h1>
+    <p class="lead">Upload an Excel file, pick a bank type (or supply a mapping JSON). The server endpoint is <code>/api/upload/withBank</code>.</p>
+
+    <div class="row">
+        <label for="file">Excel file</label>
+        <input id="file" type="file" accept=".xlsx,.xls" />
+    </div>
+
+    <div class="row">
+        <label for="bankType">Bank type</label>
+        <select id="bankType">
+            <option value="BANK_A">BANK_A</option>
+            <option value="BANK_B">BANK_B</option>
+            <option value="BANK_C">BANK_C</option>
+        </select>
+    </div>
+
+    <div class="row">
+        <label for="mappingFile">Mapping (optional)</label>
+        <input id="mappingFile" type="file" accept="application/json" />
+    </div>
+
+    <div class="row">
+        <label for="mappingText">Mapping (inline, optional)</label>
+        <textarea id="mappingText" placeholder='Paste mapping JSON here — overrides mapping file'></textarea>
+    </div>
+
+    <div class="row">
+        <label></label>
+        <div style="display:flex;gap:10px;align-items:center">
+            <button id="uploadBtn">Upload & Import</button>
+            <button id="previewBtn" type="button">Preview (parse rows)</button>
+            <span class="muted">Responses will show below</span>
+        </div>
+    </div>
+
+    <hr />
+    <h2 style="font-size:15px;margin-bottom:8px">Response</h2>
+    <div id="responseArea"><pre id="responsePre">No activity yet.</pre></div>
+</main>
+
+<script>
+    const fileInput = document.getElementById('file');
+    const mappingFileInput = document.getElementById('mappingFile');
+    const mappingText = document.getElementById('mappingText');
+    const bankType = document.getElementById('bankType');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const previewBtn = document.getElementById('previewBtn');
+    const resp = document.getElementById('responsePre');
+
+    const baseUrl = ''; // leave blank to use same host:port; change if API is at different origin
+
+    async function postForm(form, path) {
+      try {
+        const res = await fetch(baseUrl + path, { method: 'POST', body: form });
+        const ct = res.headers.get('content-type') || '';
+        if (ct.includes('application/json')) {
+          const json = await res.json();
+          resp.textContent = JSON.stringify(json, null, 2);
+        } else {
+          const text = await res.text();
+          resp.textContent = text;
+        }
+      } catch (err) {
+        resp.textContent = 'Upload error: ' + (err.message || err);
+      }
+    }
+
+    uploadBtn.addEventListener('click', async () => {
+      if (!fileInput.files.length) { alert('Choose an Excel file first'); return; }
+      const form = new FormData();
+      form.append('file', fileInput.files[0]);
+      form.append('bankType', bankType.value || 'BANK_A');
+
+      // mapping preference: inline text overrides mapping file
+      if (mappingText.value && mappingText.value.trim()) {
+        // append mapping as a blob so controller receives multipart file
+        const blob = new Blob([mappingText.value], { type: 'application/json' });
+        form.append('mapping', blob, 'mapping.json');
+      } else if (mappingFileInput.files.length) {
+        form.append('mapping', mappingFileInput.files[0]);
+      }
+
+      resp.textContent = 'Uploading...';
+      await postForm(form, '/api/upload/withBank');
+    });
+
+    previewBtn.addEventListener('click', async () => {
+      if (!fileInput.files.length) { alert('Choose an Excel file first'); return; }
+      const form = new FormData();
+      form.append('file', fileInput.files[0]);
+      form.append('bankType', bankType.value || 'BANK_A');
+
+      if (mappingText.value && mappingText.value.trim()) {
+        const blob = new Blob([mappingText.value], { type: 'application/json' });
+        form.append('mapping', blob, 'mapping.json');
+      } else if (mappingFileInput.files.length) {
+        form.append('mapping', mappingFileInput.files[0]);
+      }
+
+      resp.textContent = 'Requesting preview...';
+      await postForm(form, '/api/upload'); // the simple upload endpoint that returns preview rows then imports
+    });
+</script>
+</body>
+</html>

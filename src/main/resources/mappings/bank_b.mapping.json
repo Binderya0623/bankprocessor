@@ -1,0 +1,17 @@
+{
+  "bankCode": "BANK_B",
+  "filePatterns": ["B_Bank_Statement.*"],
+  "sheet": 0,
+  "headerRowIndex": 0,
+  "mapping": {
+    "statement": {
+      "STATEMENT_ID": {"colName":"StatementID"},
+      "ACCOUNT_NO": {"colName":"Acct"}
+    },
+    "detail": {
+      "TXN_DATE": {"colName":"Date","type":"date","format":"dd/MM/yyyy"},
+      "TXN_AMOUNT":{"colName":"Amount","type":"number"},
+      "TXN_DESC":{"colName":"Description"}
+    }
+  }
+}
